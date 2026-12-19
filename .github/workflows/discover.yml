@@ -2,11 +2,9 @@ name: Explorar datos de Buenos Aires
 on:
   workflow_dispatch:
     inputs:
-      places:
-        description: Lugares a geocodificar separados por |
+      sets:
+        description: Conjuntos de BA Data separados por |
         default: ''
-  push:
-    paths: [scripts/discover-ba.mjs]
 jobs:
   discover:
     runs-on: ubuntu-latest
@@ -16,4 +14,4 @@ jobs:
         with: { node-version: 22 }
       - run: node scripts/discover-ba.mjs
         env:
-          PLACES: ${{ inputs.places || 'Obelisco de Buenos Aires|Casa Rosada|Cabildo de Buenos Aires|Catedral Metropolitana de Buenos Aires|Teatro Colón|Palacio del Congreso de la Nación Argentina|Palacio Barolo|Café Tortoni|Caminito|Estadio Alberto J. Armando|Puente de la Mujer|Fragata Presidente Sarmiento|Cementerio de la Recoleta|Floralis Genérica|MALBA|Museo Nacional de Bellas Artes|Planetario Galileo Galilei|Rosedal de Palermo|Jardín Japonés|Torre Monumental|Plaza San Martín|Edificio Kavanagh|Mercado de San Telmo|Plaza Dorrego|Manzana de las Luces|El Ateneo Grand Splendid|Estadio Monumental Antonio Vespucio Liberti|Usina del Arte|Reserva Ecológica Costanera Sur|Basílica Nuestra Señora del Pilar|Palacio de Aguas Corrientes|Galerías Pacífico|Plaza de Mayo|Pirámide de Mayo|Museo Histórico Nacional del Cabildo|Colección de Arte Amalia Lacroze de Fortabat|Puerto Madero|Palacio Paz|Estación Retiro Mitre|Plaza Serrano|Museo Evita|Jardín Botánico Carlos Thays|Ecoparque Buenos Aires|Teatro Nacional Cervantes|Confitería del Molino|Museo de Arte Hispanoamericano Isaac Fernández Blanco|Fundación Proa|Museo Casa Carlos Gardel|Barrio Chino Belgrano|Monumento a los Españoles' }}
+          SETS: ${{ inputs.sets }}
