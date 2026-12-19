@@ -87,6 +87,24 @@ const yes = (v) => /^(true|si|sí|1)$/i.test(String(v ?? '').trim());
 /** Simplificación de Douglas-Peucker (tolerancia en grados) y redondeo a 5 decimales. */
 function simplify(ring, tol) {
   if (ring.length <= 4) return ring.map(([x, y]) => [round(x), round(y)]);
+  // anillo cerrado: el primer y el último punto coinciden, así que se parte por el punto más lejano
+  const [fx, fy] = ring[0], [lx, ly] = ring[ring.length - 1];
+  if (fx === lx && fy === ly) {
+    let k = 1, far = -1;
+    ring.forEach(([x, y], i) => { const d = Math.hypot(x - fx, y - fy); if (d > far) { far = d; k = i; } });
+    if (k > 0 && k < ring.length - 1) {
+      const a = dp(ring.slice(0, k + 1), tol), b = dp(ring.slice(k), tol);
+      const out = [...a, ...b.slice(1)].map(([x, y]) => [round(x), round(y)]);
+      return out.length >= 4 ? out : ring.map(([x, y]) => [round(x), round(y)]);
+    }
+  }
+  const out = dp(ring, tol).map(([x, y]) => [round(x), round(y)]);
+  return out.length >= 2 ? out : ring.map(([x, y]) => [round(x), round(y)]);
+}
+
+/** Douglas-Peucker sobre una polilínea abierta. */
+function dp(ring, tol) {
+  if (ring.length <= 2) return ring;
   const keep = new Uint8Array(ring.length);
   keep[0] = keep[ring.length - 1] = 1;
   const stack = [[0, ring.length - 1]];
@@ -101,8 +119,7 @@ function simplify(ring, tol) {
     }
     if (best > tol) { keep[bi] = 1; stack.push([a, bi], [bi, b]); }
   }
-  const out = ring.filter((_, i) => keep[i]).map(([x, y]) => [round(x), round(y)]);
-  return out.length >= 4 ? out : ring.map(([x, y]) => [round(x), round(y)]);
+  return ring.filter((_, i) => keep[i]);
 }
 const simplifyGeom = (g, tol) => {
   if (g.type === 'Polygon') return { type: 'Polygon', coordinates: g.coordinates.map((r) => simplify(r, tol)) };
