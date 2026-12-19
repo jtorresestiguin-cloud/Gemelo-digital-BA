@@ -19,6 +19,8 @@ import { extras, fetchDepartures } from '../live/extras';
 import { fifteen } from '../analysis/fifteenData';
 import { ESSENTIALS, LIMIT_MIN, walkMinutes } from '../analysis/fifteen';
 import { VISIT_CHECKED, monumentById, monumentsGeo, type Monument } from '../tour/monuments';
+import { CAPAS, capaById, capaRows, type CapaDef } from '../capas/catalog';
+import { capas as capasStore } from '../capas/store';
 import {
   AIR_LEVELS, BIKE_COLORS, TRAFFIC_COLORS, airGeo, alertsGeo, districtsGeo, servicesGeo, bikesGeo, incidentsGeo, landmarksGeo, metroGeo, noiseGeo, portGeo, trafficGeo,
 } from './layers';
@@ -360,7 +362,63 @@ function popupHtml(p: Record<string, unknown>): string {
   }
 }
 
+/** Ficha de una entidad de las capas temáticas. */
+export function capaHtml(def: CapaDef, p: Record<string, unknown>): string {
+  const rows = capaRows(p)
+    .map(([k, v]) => {
+      const val = k === 'Web' && /^(https?:\/\/|www\.)/i.test(v)
+        ? `<a href="${escHtml(/^https?:/i.test(v) ? v : `https://${v}`)}" target="_blank" rel="noopener">${escHtml(v.replace(/^https?:\/\//i, ''))}</a>`
+        : escHtml(v);
+      return `<tr><th>${escHtml(k)}</th><td>${val}</td></tr>`;
+    })
+    .join('');
+  return `<strong>${escHtml(p.n)}</strong>${rows ? `<table>${rows}</table>` : ''}<p class="src">${escHtml(def.icon)} ${escHtml(def.label)} · ${escHtml(def.source)}</p>`;
+}
+
+const capaLayerIds = (d: CapaDef) =>
+  d.kind === 'fill' ? [`vlc-capa-${d.id}-fill`, `vlc-capa-${d.id}-line`] : d.kind === 'line' ? [`vlc-capa-${d.id}-line`] : [`vlc-capa-${d.id}`];
+
+/** Crea la fuente y las capas de MapLibre de una capa temática (la primera vez que se activa). */
+function addCapa(map: MlMap, d: CapaDef, data: GeoJSON.FeatureCollection) {
+  const src = `vlc-capa-${d.id}`;
+  if (map.getSource(src)) return;
+  map.addSource(src, { type: 'geojson', data });
+  const color = ['coalesce', ['get', 'c'], d.color] as unknown as string;
+  // las áreas y líneas van por debajo de los servicios y monumentos
+  const below = map.getLayer('vlc-services') ? 'vlc-services' : undefined;
+  const zoom = d.minzoom !== undefined ? { minzoom: d.minzoom } : {};
+  if (d.kind === 'fill') {
+    map.addLayer({ id: `vlc-capa-${d.id}-fill`, type: 'fill', source: src, ...zoom, paint: { 'fill-color': color, 'fill-opacity': d.id === 'barrios' ? 0.08 : 0.3 } }, below);
+    map.addLayer({ id: `vlc-capa-${d.id}-line`, type: 'line', source: src, ...zoom, paint: { 'line-color': color, 'line-width': d.id === 'barrios' ? 1.6 : 1, 'line-opacity': 0.9 } }, below);
+  } else if (d.kind === 'line') {
+    map.addLayer({ id: `vlc-capa-${d.id}-line`, type: 'line', source: src, ...zoom, layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 6] as unknown as number } }, below);
+  } else {
+    const r = d.radius ?? 4;
+    map.addLayer({ id: `vlc-capa-${d.id}`, type: 'circle', source: src, ...zoom,
+      paint: {
+        'circle-color': color,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, r * 0.6, 16, r * 1.4] as unknown as number,
+        'circle-stroke-color': '#ffffff', 'circle-stroke-width': r >= 5 ? 1.5 : 0.8,
+      } });
+  }
+  if (d.labelZoom !== undefined) {
+    map.addLayer({ id: `vlc-capa-${d.id}-label`, type: 'symbol', source: src, minzoom: d.labelZoom,
+      ...(d.kind === 'fill' ? {} : { filter: ['==', ['geometry-type'], 'Point'] as unknown as boolean }),
+      layout: { 'text-field': ['get', 'n'] as unknown as string, 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-offset': d.kind === 'point' ? [0, 1.1] : [0, 0], 'text-anchor': d.kind === 'point' ? 'top' : 'center', 'text-optional': true },
+      paint: { 'text-color': '#0f172a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
+  }
+  if (d.kind !== 'fill') {
+    for (const id of capaLayerIds(d)) {
+      map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
+      map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''));
+    }
+  }
+}
+
 interface Props {
+  /** capas temáticas activas (ids del catálogo) */
+  capas: string[];
   snapshot: Snapshot;
   layers: Record<LayerKey, boolean>;
   perf: PerfSettings;
@@ -384,7 +442,7 @@ interface Props {
   onMonumentTour?: (tourId: string, stop: number) => void;
 }
 
-export function CityMap({ snapshot, layers, perf, focus, onBaseMap, onMapReady, bim, serviceCategories, theme, orbit, camera, busColorMode, photorealCred, onPhotoreal, realistic, onRealistic, onMonumentTour }: Props) {
+export function CityMap({ capas: capasOn, snapshot, layers, perf, focus, onBaseMap, onMapReady, bim, serviceCategories, theme, orbit, camera, busColorMode, photorealCred, onPhotoreal, realistic, onRealistic, onMonumentTour }: Props) {
   const fifteenOnRef = useRef(layers.fifteen);
   fifteenOnRef.current = layers.fifteen;
   const onMonumentTourRef = useRef(onMonumentTour);
@@ -431,7 +489,9 @@ export function CityMap({ snapshot, layers, perf, focus, onBaseMap, onMapReady, 
       // Un único manejador: ficha solo del elemento más alto bajo el puntero (los distritos quedan debajo)
       let popup: maplibregl.Popup | undefined;
       map.on('click', (e) => {
-        const layers = clickable.filter((id) => map!.getLayer(id));
+        const dynamic = (map!.getStyle().layers ?? []).map((l) => l.id)
+          .filter((id) => id.startsWith('vlc-capa-') && !id.endsWith('-label') && map!.getLayoutProperty(id, 'visibility') !== 'none');
+        const layers = [...clickable.filter((id) => map!.getLayer(id)), ...dynamic];
         const pad = 4;
         const hits = map!.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers });
         const f = hits[0];
@@ -469,6 +529,14 @@ export function CityMap({ snapshot, layers, perf, focus, onBaseMap, onMapReady, 
           return;
         }
         if (!f) return;
+        const capaLayer = f.layer.id.startsWith('vlc-capa-') ? f.layer.id.slice('vlc-capa-'.length).replace(/-(fill|line|label)$/, '') : undefined;
+        const capaDef = capaLayer ? capaById(capaLayer) : undefined;
+        if (capaDef) {
+          const at = f.geometry.type === 'Point' ? (f.geometry.coordinates as LngLat) : ([e.lngLat.lng, e.lngLat.lat] as LngLat);
+          popup = new maplibregl.Popup({ closeButton: true, maxWidth: '290px', focusAfterOpen: false, anchor: 'bottom', offset: 8 })
+            .setLngLat(at).setHTML(capaHtml(capaDef, props)).addTo(map!);
+          return;
+        }
         const mon = props.kind === 'monument' ? monumentById(String(props.id)) : undefined;
         if (mon) {
           // la ficha se abre encima del punto y el mapa baja el punto para que quepa entera
@@ -552,6 +620,23 @@ export function CityMap({ snapshot, layers, perf, focus, onBaseMap, onMapReady, 
     if (!ready || !map) return;
     for (const [id, data] of Object.entries(extra.geo)) if (data) (map.getSource(`vlc-x-${id}`) as GeoJSONSource | undefined)?.setData(data);
   }, [extra.geo, ready]);
+
+  // Capas temáticas → se descargan al activarlas y se muestran u ocultan
+  const capaState = useSyncExternalStore(capasStore.subscribe, capasStore.get);
+  useEffect(() => {
+    capasOn.forEach((id) => capasStore.load(id));
+  }, [capasOn]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const on = new Set(capasOn);
+    for (const d of CAPAS) {
+      const data = capaState.data[d.id];
+      if (on.has(d.id) && data) addCapa(map, d, data);
+      const vis = on.has(d.id) ? 'visible' : 'none';
+      for (const id of [...capaLayerIds(d), `vlc-capa-${d.id}-label`]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+    }
+  }, [capasOn, capaState.data, ready]);
 
   // Datos → fuentes GeoJSON
   useEffect(() => {

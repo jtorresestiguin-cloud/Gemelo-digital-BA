@@ -7,6 +7,7 @@ import { AlertsPanel, KpiBar, LayersPanel, ScenariosPanel, SourcesPanel } from '
 import { AnalysisPanel } from './ui/AnalysisPanel';
 import { BimPanel, type BimModel } from './ui/BimPanel';
 import { ServicesPanel } from './ui/ServicesPanel';
+import { CapasPanel } from './ui/CapasPanel';
 import { fifteen } from './analysis/fifteenData';
 import { CURATED_TOURS } from './tour/curated';
 import { SERVICE_CATEGORIES } from './adapters/services';
@@ -95,6 +96,7 @@ export default function App() {
   const [showBaseMapToast, setShowBaseMapToast] = useState(true);
   const [map, setMap] = useState<MlMap>();
   const [serviceCats, setServiceCats] = useState<ServiceCategory[]>([]);
+  const [capasOn, setCapasOn] = useState<string[]>([]);
   const [toolbarMin, setToolbarMin] = useState<boolean>(() => readPref('vlc-toolbar-min', isMobile()));
   useEffect(() => writePref('vlc-toolbar-min', toolbarMin), [toolbarMin]);
   const toggleLayer = (k: LayerKey) => {
@@ -261,6 +263,7 @@ export default function App() {
       </header>
 
       <CityMap
+        capas={capasOn}
         snapshot={snapshot}
         layers={layers}
         perf={perf}
@@ -422,6 +425,9 @@ export default function App() {
               <input type="checkbox" checked={layers.monuments} onChange={() => setLayers((l) => ({ ...l, monuments: !l.monuments }))} />
               <i aria-hidden />
             </label>
+          )}
+          {SIMPLE && (
+            <CapasPanel enabled={capasOn} onToggle={(id) => setCapasOn((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))} />
           )}
           {SIMPLE && (
             <ServicesPanel

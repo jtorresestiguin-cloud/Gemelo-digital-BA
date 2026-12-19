@@ -534,3 +534,9 @@ svg .ring { stroke: var(--panel-solid); stroke-width: 2; }
 .cer-list small { color: var(--muted); font-size: 10.5px; }
 .cer-late { color: #f43f5e; font-style: normal; font-weight: 600; }
 .cer-ok { color: #10b981; font-style: normal; }
+
+/* Capas de la ciudad (Buenos Aires) */
+.capa-group { border-top: 1px solid var(--line); }
+.capa-group:first-of-type { border-top: 0; }
+.capa-group-head { display: flex; width: 100%; justify-content: space-between; align-items: center; background: none; border: 0; color: inherit; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 0; cursor: pointer; text-align: left; }
+.capa-group-head:hover { color: #93c5fd; }

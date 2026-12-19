@@ -58,8 +58,10 @@ function csv(t) {
   return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]?.trim() ?? ''])));
 }
 
+/** Texto codificado dos veces («MEJÃ\u008dA» → «MEJÍA»). */
+const demojibake = (s) => (/Ã[\u0080-\u00bf]|Ã./.test(s) ? Buffer.from(s, 'latin1').toString('utf8').replace(/\uFFFD/g, '') || s : s);
 const clean = (v) => {
-  const s = v === null || v === undefined ? '' : String(v).replace(/\s+/g, ' ').trim();
+  const s = v === null || v === undefined ? '' : demojibake(String(v)).replace(/\s+/g, ' ').trim();
   return s && !/^(null|s\/d|s\/m|-|0|none|nan)$/i.test(s) ? s : undefined;
 };
 const SMALL = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'en', 'a', 'al', 'por', 'con', 'sin']);
@@ -184,14 +186,14 @@ await layer('espacios-verdes', 'espacios-verdes', async () => {
   return fc.features.map((f) => {
     const p = f.properties ?? {};
     const area = Number(p.area);
-    return f.geometry && feature(simplifyGeom(f.geometry, 0.000025), {
+    return f.geometry && feature(simplifyGeom(f.geometry, 0.00007), {
       n: clean(p.nombre) ?? title(clean(p.clasificac)) ?? 'Espacio verde',
-      i: rows([['Tipo', title(clean(p.clasificac))], ['Superficie', area > 0 ? `${Math.round(area).toLocaleString('es-AR')} m²` : undefined], ['Barrio', p.barrio], ['Ubicación', title(clean(p.ubicacion))]]),
+      i: rows([['Tipo', title(clean(p.clasificac))], ['Superficie', area > 0 ? `${Math.round(area).toLocaleString('es-AR')} m²` : undefined], ['Barrio', p.barrio]]),
     });
   });
 });
 await layer('arbolado', 'arbolado-espacios-verdes', async () => {
-  const t = await text('secretaria-de-desarrollo-urbano/arbolado-espacios-verdes/arbolado-en-espacios-verdes.csv');
+  const t = await text('ministerio-de-espacio-publico-e-higiene-urbana/arbolado-espacios-verdes/arbolado-en-espacios-verdes.csv');
   return csv(t).map((r) => {
     const at = pt(r.long, r.lat);
     const h = Math.round(num(r.altura_tot));
@@ -229,7 +231,11 @@ await layer('aire', 'calidad-aire', async () => {
       return undefined;
     };
     const no2 = last('NO2'), pm10 = last('PM10'), co = last('CO');
-    const when = [no2, pm10, co].filter(Boolean).map((x) => `${x.d} ${x.h} h`).sort().pop();
+    const latest = [no2, pm10, co].filter((x) => x?.d).sort((a, b) => (a.d < b.d ? -1 : 1)).pop();
+    // estaciones que dejaron de medir hace más de un año: no se muestran
+    if (!latest || Date.now() - Date.parse(latest.d) > 365 * 86400_000) return undefined;
+    const [y, m, d] = latest.d.split('-');
+    const when = `${d}/${m}/${y}${latest.h ? `, ${latest.h} h` : ''}`;
     return at && point(at, {
       n: `Estación ${title(clean(s.nombre))}`,
       i: rows([['NO₂', no2 && `${no2.v} µg/m³`], ['PM10', pm10 && `${pm10.v} µg/m³`], ['CO', co && `${co.v} ppm`], ['Último dato', when], ['Dirección', title(clean(s.direccion))], ['Mide', s.parametrios_medidos]]),
