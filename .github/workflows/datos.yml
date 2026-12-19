@@ -1,0 +1,32 @@
+name: Actualizar datos de Buenos Aires
+
+# Descarga los datos abiertos de la Ciudad (BA Data), los guarda en public/data y vuelve a publicar.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 4 * *'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/build-ba-data.mjs
+      - name: Guardar y publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add public/data
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Datos de Buenos Aires actualizados desde BA Data"
+          git pull --rebase origin $GITHUB_REF_NAME
+          git push
+          gh workflow run deploy.yml --ref $GITHUB_REF_NAME
