@@ -58,7 +58,7 @@ const LAYER_GROUPS: Record<LayerKey, string[]> = {
   emtTrails: ['vlc-emt-trails'],
   emtRoutes: ['vlc-emt-routes-glow', 'vlc-emt-routes'],
   emtStops: ['vlc-emt-stops'],
-  services: ['vlc-services'],
+  services: ['vlc-services', 'vlc-services-cluster', 'vlc-services-count'],
   districts: ['vlc-districts-fill', 'vlc-districts-line'],
   ortho: ['vlc-ortho'],
   terrain: [],
@@ -128,7 +128,9 @@ function addOverlays(map: MlMap, perf: PerfSettings, hasOsm: boolean, theme: Map
   map.addLayer({ id: 'vlc-15-dest', type: 'circle', source: 'vlc-15-dest', layout: { visibility: 'none' },
     paint: { 'circle-radius': 5, 'circle-color': ['case', ['get', 'ok'], '#34d399', '#f43f5e'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
 
-  for (const id of ['services', 'traffic', 'bikes', 'air', 'noise', 'metro', 'port', 'incidents', 'alerts', 'landmarks']) {
+  // Servicios: al alejarse se agrupan (círculo con el número); al acercarse se separan
+  map.addSource('vlc-services', { type: 'geojson', data: empty, cluster: true, clusterMaxZoom: 14, clusterRadius: 60 });
+  for (const id of ['traffic', 'bikes', 'air', 'noise', 'metro', 'port', 'incidents', 'alerts', 'landmarks']) {
     map.addSource(`vlc-${id}`, { type: 'geojson', data: empty });
   }
 
@@ -174,7 +176,8 @@ function addOverlays(map: MlMap, perf: PerfSettings, hasOsm: boolean, theme: Map
   addTransitLayers(map, theme, busMode);
   map.addLayer({ id: 'vlc-routes', type: 'line', source: 'vlc-alerts', filter: ['==', ['get', 'kind'], 'route'],
     paint: { 'line-color': '#7c3aed', 'line-width': 3, 'line-dasharray': [2, 1.5] } });
-  map.addLayer({ id: 'vlc-services', type: 'circle', source: 'vlc-services',
+  addClusterLayers(map, 'vlc-services', '#0284c7');
+  map.addLayer({ id: 'vlc-services', type: 'circle', source: 'vlc-services', filter: ['!', ['has', 'point_count']],
     paint: {
       'circle-color': ['match', ['get', 'category'], ...SERVICE_CATEGORIES.flatMap((c) => [c.id, c.color]), '#64748b'] as unknown as string,
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'hospital'], 5, 2.5], 16, ['case', ['get', 'hospital'], 11, 6.5]],
@@ -375,14 +378,31 @@ export function capaHtml(def: CapaDef, p: Record<string, unknown>): string {
   return `<strong>${escHtml(p.n)}</strong>${rows ? `<table>${rows}</table>` : ''}<p class="src">${escHtml(def.icon)} ${escHtml(def.label)} · ${escHtml(def.source)}</p>`;
 }
 
+/** Círculo con el número de puntos agrupados (se toca para acercarse). */
+function addClusterLayers(map: MlMap, src: string, color: string, minzoom?: number) {
+  const zoom = minzoom !== undefined ? { minzoom } : {};
+  map.addLayer({ id: `${src}-cluster`, type: 'circle', source: src, filter: ['has', 'point_count'], ...zoom,
+    paint: {
+      'circle-color': color, 'circle-opacity': 0.88,
+      'circle-radius': ['step', ['get', 'point_count'], 13, 10, 16, 50, 20, 200, 25] as unknown as number,
+      'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5,
+    } });
+  map.addLayer({ id: `${src}-count`, type: 'symbol', source: src, filter: ['has', 'point_count'], ...zoom,
+    layout: { 'text-field': ['get', 'point_count_abbreviated'] as unknown as string, 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-allow-overlap': true },
+    paint: { 'text-color': '#ffffff' } });
+  map.on('mouseenter', `${src}-cluster`, () => (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseleave', `${src}-cluster`, () => (map.getCanvas().style.cursor = ''));
+}
+
 const capaLayerIds = (d: CapaDef) =>
-  d.kind === 'fill' ? [`vlc-capa-${d.id}-fill`, `vlc-capa-${d.id}-line`] : d.kind === 'line' ? [`vlc-capa-${d.id}-line`] : [`vlc-capa-${d.id}`];
+  d.kind === 'fill' ? [`vlc-capa-${d.id}-fill`, `vlc-capa-${d.id}-line`] : d.kind === 'line' ? [`vlc-capa-${d.id}-line`]
+    : d.cluster ? [`vlc-capa-${d.id}`, `vlc-capa-${d.id}-cluster`, `vlc-capa-${d.id}-count`] : [`vlc-capa-${d.id}`];
 
 /** Crea la fuente y las capas de MapLibre de una capa temática (la primera vez que se activa). */
 function addCapa(map: MlMap, d: CapaDef, data: GeoJSON.FeatureCollection) {
   const src = `vlc-capa-${d.id}`;
   if (map.getSource(src)) return;
-  map.addSource(src, { type: 'geojson', data });
+  map.addSource(src, d.cluster ? { type: 'geojson', data, cluster: true, clusterMaxZoom: 14, clusterRadius: 52 } : { type: 'geojson', data });
   const color = ['coalesce', ['get', 'c'], d.color] as unknown as string;
   // las áreas y líneas van por debajo de los servicios y monumentos
   const below = map.getLayer('vlc-services') ? 'vlc-services' : undefined;
@@ -395,7 +415,8 @@ function addCapa(map: MlMap, d: CapaDef, data: GeoJSON.FeatureCollection) {
       paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 6] as unknown as number } }, below);
   } else {
     const r = d.radius ?? 4;
-    map.addLayer({ id: `vlc-capa-${d.id}`, type: 'circle', source: src, ...zoom,
+    if (d.cluster) addClusterLayers(map, src, d.color, d.minzoom);
+    map.addLayer({ id: `vlc-capa-${d.id}`, type: 'circle', source: src, ...zoom, ...(d.cluster ? { filter: ['!', ['has', 'point_count']] as unknown as boolean } : {}),
       paint: {
         'circle-color': color,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, r * 0.6, 16, r * 1.4] as unknown as number,
@@ -404,7 +425,7 @@ function addCapa(map: MlMap, d: CapaDef, data: GeoJSON.FeatureCollection) {
   }
   if (d.labelZoom !== undefined) {
     map.addLayer({ id: `vlc-capa-${d.id}-label`, type: 'symbol', source: src, minzoom: d.labelZoom,
-      ...(d.kind === 'fill' ? {} : { filter: ['==', ['geometry-type'], 'Point'] as unknown as boolean }),
+      ...(d.kind === 'fill' ? {} : { filter: ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'point_count']]] as unknown as boolean }),
       layout: { 'text-field': ['get', 'n'] as unknown as string, 'text-font': ['Noto Sans Regular'], 'text-size': 11.5, 'text-offset': d.kind === 'point' ? [0, 1.1] : [0, 0], 'text-anchor': d.kind === 'point' ? 'top' : 'center', 'text-optional': true },
       paint: { 'text-color': '#0f172a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
   }
@@ -485,12 +506,12 @@ export function CityMap({ capas: capasOn, snapshot, layers, perf, focus, onBaseM
         setReady(true);
         onMapReady?.(map!);
       });
-      const clickable = ['vlc-emt-buses', 'vlc-emt-bodies', 'vlc-emt-labels', 'vlc-emt-stops', 'vlc-services', 'vlc-districts-fill', 'vlc-traffic', 'vlc-bikes', 'vlc-air', 'vlc-noise', 'vlc-metro', 'vlc-port', 'vlc-incidents', 'vlc-alerts', 'vlc-landmarks', 'vlc-route-target', 'vlc-monuments', 'vlc-monuments-label', 'vlc-x-parking', 'vlc-x-metro', 'vlc-x-beaches', 'vlc-x-noise', 'vlc-x-works', 'vlc-x-forecast'];
+      const clickable = ['vlc-emt-buses', 'vlc-emt-bodies', 'vlc-emt-labels', 'vlc-emt-stops', 'vlc-services-cluster', 'vlc-services', 'vlc-districts-fill', 'vlc-traffic', 'vlc-bikes', 'vlc-air', 'vlc-noise', 'vlc-metro', 'vlc-port', 'vlc-incidents', 'vlc-alerts', 'vlc-landmarks', 'vlc-route-target', 'vlc-monuments', 'vlc-monuments-label', 'vlc-x-parking', 'vlc-x-metro', 'vlc-x-beaches', 'vlc-x-noise', 'vlc-x-works', 'vlc-x-forecast'];
       // Un único manejador: ficha solo del elemento más alto bajo el puntero (los distritos quedan debajo)
       let popup: maplibregl.Popup | undefined;
       map.on('click', (e) => {
         const dynamic = (map!.getStyle().layers ?? []).map((l) => l.id)
-          .filter((id) => id.startsWith('vlc-capa-') && !id.endsWith('-label') && map!.getLayoutProperty(id, 'visibility') !== 'none');
+          .filter((id) => id.startsWith('vlc-capa-') && !id.endsWith('-label') && !id.endsWith('-count') && map!.getLayoutProperty(id, 'visibility') !== 'none');
         const layers = [...clickable.filter((id) => map!.getLayer(id)), ...dynamic];
         const pad = 4;
         const hits = map!.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers });
@@ -529,6 +550,13 @@ export function CityMap({ capas: capasOn, snapshot, layers, perf, focus, onBaseM
           return;
         }
         if (!f) return;
+        // grupo de puntos: se acerca hasta que se separan
+        if (f.layer.id.endsWith('-cluster') && f.geometry.type === 'Point') {
+          const src = map!.getSource(f.layer.id.replace(/-cluster$/, '')) as GeoJSONSource;
+          src.getClusterExpansionZoom(Number(props.cluster_id)).then((z) =>
+            map!.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as LngLat, zoom: Math.min(z + 0.3, 17), duration: 600 })).catch(() => {});
+          return;
+        }
         const capaLayer = f.layer.id.startsWith('vlc-capa-') ? f.layer.id.slice('vlc-capa-'.length).replace(/-(fill|line|label)$/, '') : undefined;
         const capaDef = capaLayer ? capaById(capaLayer) : undefined;
         if (capaDef) {
@@ -644,6 +672,7 @@ export function CityMap({ capas: capasOn, snapshot, layers, perf, focus, onBaseM
       // puntos pequeños debajo y grandes encima (bocas bajo estaciones, árboles al fondo); rótulos arriba del todo
       const points = CAPAS.filter((d) => d.kind === 'point' && map.getLayer(`vlc-capa-${d.id}`)).sort((a, b) => (a.radius ?? 4) - (b.radius ?? 4));
       for (const d of points) map.moveLayer(`vlc-capa-${d.id}`);
+      for (const d of points) for (const id of [`vlc-capa-${d.id}-cluster`, `vlc-capa-${d.id}-count`]) if (map.getLayer(id)) map.moveLayer(id);
       for (const d of CAPAS) if (map.getLayer(`vlc-capa-${d.id}-label`)) map.moveLayer(`vlc-capa-${d.id}-label`);
     }
   }, [capasOn, capaState.data, ready]);
@@ -705,14 +734,11 @@ export function CityMap({ capas: capasOn, snapshot, layers, perf, focus, onBaseM
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    (map.getSource('vlc-services') as GeoJSONSource | undefined)?.setData(servicesGeo(snapshot.state));
-  }, [snapshot.state.services, ready]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!ready || !map?.getLayer('vlc-services')) return;
-    map.setFilter('vlc-services', ['in', ['get', 'category'], ['literal', serviceCategories]]);
-  }, [serviceCategories, ready]);
+    // el filtro por categoría se aplica a los datos (no a la capa) para que los grupos cuenten solo lo visible
+    const all = servicesGeo(snapshot.state);
+    const on = new Set<string>(serviceCategories);
+    (map.getSource('vlc-services') as GeoJSONSource | undefined)?.setData({ ...all, features: all.features.filter((f) => on.has(String(f.properties?.category))) });
+  }, [snapshot.state.services, serviceCategories, ready]);
 
   // Interruptores de capas
   useEffect(() => {

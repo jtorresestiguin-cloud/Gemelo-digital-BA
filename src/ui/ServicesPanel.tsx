@@ -56,7 +56,7 @@ export function ServicesPanel({ services, status, enabled, onChange, onFocus }: 
       <input
         className="search"
         type="search"
-        placeholder="Buscar: hospital, biblioteca, Russafa…"
+        placeholder="Buscar: hospital, biblioteca, Palermo…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />

@@ -3,6 +3,7 @@ import { CityRuntime } from './core/runtime';
 import { detectPerformance } from './core/device';
 import type { LngLat } from './core/types';
 import { CityMap, type LayerKey } from './map/CityMap';
+import { AhoraBar } from './ui/AhoraBar';
 import { AlertsPanel, KpiBar, LayersPanel, ScenariosPanel, SourcesPanel } from './ui/Panels';
 import { AnalysisPanel } from './ui/AnalysisPanel';
 import { BimPanel, type BimModel } from './ui/BimPanel';
@@ -112,7 +113,7 @@ export default function App() {
   const [bimModel, setBimModel] = useState<BimModel>();
   const [bimAnchor, setBimAnchor] = useState<LngLat>(PORT_ASSETS[0].lngLat);
   const [bimRotation, setBimRotation] = useState(32);
-  const [theme, setTheme] = useState<MapTheme>(() => readPref('vlc-theme', 'night'));
+  const [theme, setTheme] = useState<MapTheme>(() => readPref('ba-theme', 'day'));
   const [orbit, setOrbit] = useState(false);
   const [camera, setCamera] = useState<{ preset: CameraPreset; seq: number }>();
   const [recording, setRecording] = useState(false);
@@ -212,7 +213,7 @@ export default function App() {
     });
   };
 
-  useEffect(() => writePref('vlc-theme', theme), [theme]);
+  useEffect(() => writePref('ba-theme', theme), [theme]);
 
   // Modo grabación: R para entrar/salir, Esc para salir
   useEffect(() => {
@@ -259,7 +260,7 @@ export default function App() {
             <span className="muted">{SIMPLE ? 'Servicios públicos y monumentos' : 'Movilidad, medio ambiente y puerto en tiempo real'}</span>
           </div>
         </div>
-        {!SIMPLE && <KpiBar snapshot={snapshot} />}
+        {!SIMPLE ? <KpiBar snapshot={snapshot} /> : <AhoraBar />}
       </header>
 
       <CityMap

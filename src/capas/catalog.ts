@@ -17,6 +17,8 @@ export interface CapaDef {
   labelZoom?: number;
   /** radio del punto en píxeles */
   radius?: number;
+  /** capas con muchos puntos: al alejarse se agrupan en círculos con el número de puntos */
+  cluster?: boolean;
   hint?: string;
   source: string;
 }
@@ -35,7 +37,7 @@ export const CAPA_GROUPS: CapaGroup[] = [
       { id: 'subte-lineas', label: 'Líneas de subte', icon: '🚇', kind: 'line', color: '#64748b', source: `${BA} (SBASE)` },
       { id: 'subte-estaciones', label: 'Estaciones de subte', icon: 'Ⓢ', kind: 'point', color: '#64748b', radius: 5, labelZoom: 14, source: `${BA} (SBASE)` },
       { id: 'subte-bocas', label: 'Bocas de subte (accesibilidad)', icon: '♿', kind: 'point', color: '#64748b', radius: 3.5, minzoom: 14, hint: 'Se ven al acercarse. Toca una para saber si tiene ascensor o rampa.', source: `${BA} (SBASE)` },
-      { id: 'ecobici', label: 'Estaciones de EcoBici', icon: '🚲', kind: 'point', color: '#f59e0b', radius: 4, source: BA },
+      { id: 'ecobici', label: 'Estaciones de EcoBici', icon: '🚲', kind: 'point', cluster: true, color: '#f59e0b', radius: 4, source: BA },
     ],
   },
   {
@@ -48,7 +50,7 @@ export const CAPA_GROUPS: CapaGroup[] = [
   },
   {
     id: 'salud', label: 'Salud', capas: [
-      { id: 'farmacias', label: 'Farmacias', icon: '💊', kind: 'point', color: '#10b981', radius: 3.5, source: BA },
+      { id: 'farmacias', label: 'Farmacias', icon: '💊', kind: 'point', cluster: true, color: '#10b981', radius: 3.5, source: BA },
       { id: 'maternidades', label: 'Hospitales con maternidad', icon: '👶', kind: 'point', color: '#ec4899', radius: 7, labelZoom: 13, source: BA },
     ],
   },
@@ -56,19 +58,19 @@ export const CAPA_GROUPS: CapaGroup[] = [
     id: 'ciudad', label: 'Ciudad', capas: [
       { id: 'barrios', label: 'Barrios (48)', icon: '🏘', kind: 'fill', color: '#a78bfa', labelZoom: 11.5, source: BA },
       { id: 'barrios-populares', label: 'Barrios populares', icon: '🏚', kind: 'fill', color: '#f97316', source: `${BA} (Desarrollo Humano y Hábitat)` },
-      { id: 'wifi', label: 'Wi-Fi público', icon: '📶', kind: 'point', color: '#3b82f6', radius: 3.5, source: BA },
-      { id: 'edificios-publicos', label: 'Edificios públicos', icon: '🏛', kind: 'point', color: '#6366f1', radius: 3.5, source: BA },
+      { id: 'wifi', label: 'Wi-Fi público', icon: '📶', kind: 'point', cluster: true, color: '#3b82f6', radius: 3.5, source: BA },
+      { id: 'edificios-publicos', label: 'Edificios públicos', icon: '🏛', kind: 'point', cluster: true, color: '#6366f1', radius: 3.5, source: BA },
     ],
   },
   {
     id: 'cultura', label: 'Cultura y ocio', capas: [
-      { id: 'teatros', label: 'Teatros', icon: '🎭', kind: 'point', color: '#e11d48', radius: 4, source: `${BA} (Cultura)` },
+      { id: 'teatros', label: 'Teatros', icon: '🎭', kind: 'point', cluster: true, color: '#e11d48', radius: 4, source: `${BA} (Cultura)` },
       { id: 'cines', label: 'Salas de cine', icon: '🎬', kind: 'point', color: '#9333ea', radius: 5, source: `${BA} (Cultura)` },
       { id: 'bares-notables', label: 'Bares notables', icon: '☕', kind: 'point', color: '#b45309', radius: 5, source: `${BA} (Cultura)` },
       { id: 'milongas', label: 'Milongas y tanguerías', icon: '💃', kind: 'point', color: '#be123c', radius: 5, source: `${BA} (Cultura)` },
-      { id: 'murales', label: 'Murales', icon: '🎨', kind: 'point', color: '#d946ef', radius: 4, source: `${BA} (Cultura)` },
+      { id: 'murales', label: 'Murales', icon: '🎨', kind: 'point', cluster: true, color: '#d946ef', radius: 4, source: `${BA} (Cultura)` },
       { id: 'calesitas', label: 'Calesitas', icon: '🎠', kind: 'point', color: '#f472b6', radius: 5, source: `${BA} (Cultura)` },
-      { id: 'fuentes', label: 'Fuentes', icon: '⛲', kind: 'point', color: '#06b6d4', radius: 4, source: BA },
+      { id: 'fuentes', label: 'Fuentes', icon: '⛲', kind: 'point', cluster: true, color: '#06b6d4', radius: 4, source: BA },
     ],
   },
 ];
