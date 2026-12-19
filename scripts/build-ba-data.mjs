@@ -10,6 +10,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const CDN = 'https://cdn.buenosaires.gob.ar/datosabiertos/datasets/';
 const UA = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' };
 
+const nominatim = (q) => fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&viewbox=-58.54,-34.52,-58.33,-34.71&bounded=1&q=${encodeURIComponent(q)}`,
+  { headers: { 'user-agent': 'gemelo-digital-ba/0.1 (open data demo)' } }).then((x) => x.json()).catch(() => []);
+
 async function geojson(path) {
   for (let i = 0; i < 3; i++) {
     try {
@@ -177,9 +180,20 @@ try {
     let at = pointOf(f);
     if (!at) {
       await new Promise((res) => setTimeout(res, 1100));
-      const q = `${dir.replace(/°/g, '')}, ${clean(p.bar) ?? ''}, Ciudad Autónoma de Buenos Aires`;
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&viewbox=-58.54,-34.52,-58.33,-34.71&bounded=1&q=${encodeURIComponent(q)}`,
-        { headers: { 'user-agent': 'gemelo-digital-ba/0.1 (open data demo)' } }).then((x) => x.json()).catch(() => []);
+      // «Lopez, Vicente 2050, 3 piso» → «Vicente Lopez 2050»; «Roca, Cnel. Av. 5252» → «Avenida Coronel Roca 5252»
+      const street = dir.replace(/°/g, '').replace(/,?\s*\d+\s*piso.*$/i, '')
+        .replace(/^([^,\d]+),\s*([^\d]+?)\s+(\d+)/, (_, a, b, n) => `${b} ${a} ${n}`)
+        .replace(/\bPres\.\s*/g, 'Presidente ').replace(/\bCnel\.\s*/g, 'Coronel ').replace(/\bGral\.\s*/g, 'General ')
+        .replace(/\s+/g, ' ').trim();
+      const plain = /\bAv\.?\s/.test(street) ? `Avenida ${street.replace(/\bAv\.?\s*/, '')}` : street;
+      // segundo intento sin iniciales («Presidente Uriburu Jose E. 1022» → «Presidente Uriburu Jose 1022»)
+      let r = [];
+      for (const cand of [plain, plain.replace(/\s\p{L}\.(?=\s)/gu, '')]) {
+        const q = `${cand}, ${clean(p.bar) ?? ''}, Ciudad Autónoma de Buenos Aires`;
+        r = await nominatim(q);
+        if (r[0]) break;
+        await new Promise((res) => setTimeout(res, 1100));
+      }
       if (r[0]) at = [round(Number(r[0].lon)), round(Number(r[0].lat))];
     }
     if (!at) { console.log(`  sin ubicación: ${p.fna} (${dir})`); continue; }

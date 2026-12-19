@@ -1,0 +1,99 @@
+name: Vídeo para redes
+
+# Graba un vídeo del gemelo digital PUBLICADO (ciudad fotorrealista) en formato
+# horizontal (16:9) y vertical (9:16). Sin GPU cada fotograma tarda varios segundos,
+# así que el vídeo se reparte en 18 trozos que se dibujan en paralelo; luego se une,
+# se le pone música y se deja como artefacto. Después, «Vídeo para redes (comprimir y
+# publicar)» lo deja en la rama «videos».
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: 'Duración máxima en segundos (0 = vídeo completo; útil para pruebas)'
+        default: '0'
+      fps:
+        description: 'Fotogramas por segundo'
+        default: '25'
+      formats:
+        description: 'Formatos a grabar (JSON)'
+        default: '["horizontal", "vertical"]'
+      video:
+        description: 'Guion: tour (paseo por la ciudad) o features (funcionalidades)'
+        default: 'tour'
+
+permissions:
+  contents: write
+
+env:
+  SHARDS: 18
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        format: ${{ fromJSON(inputs.formats) }}
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright@1.63.0 tsx@4
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y -q fonts-inter || true
+      - run: npx tsx scripts/video.mts
+        env:
+          FORMAT: ${{ matrix.format }}
+          SHARD: ${{ matrix.shard }}
+          MAX_SECONDS: ${{ inputs.seconds }}
+          FPS: ${{ inputs.fps }}
+          VIDEO: ${{ inputs.video }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frames-${{ matrix.format }}-${{ matrix.shard }}
+          path: video/frames-${{ matrix.format }}/
+          retention-days: 2
+          if-no-files-found: ignore
+
+  assemble:
+    needs: frames
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        format: ${{ fromJSON(inputs.formats) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright@1.63.0 tsx@4
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-${{ matrix.format }}-*
+          path: video/frames-${{ matrix.format }}
+          merge-multiple: true
+      - run: npx tsx scripts/video.mts
+        env:
+          MODE: assemble
+          FORMAT: ${{ matrix.format }}
+          MAX_SECONDS: ${{ inputs.seconds }}
+          FPS: ${{ inputs.fps }}
+          VIDEO: ${{ inputs.video }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ matrix.format }}
+          path: |
+            video/*.mp4
+            video/portada-*.jpg

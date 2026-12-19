@@ -1,0 +1,49 @@
+name: Vídeo para redes (fotos de control)
+
+# Dibuja solo un fotograma por escena del guion, en los dos formatos, para revisar el vídeo
+# en unos minutos antes de grabarlo entero. Las fotos se dejan en la rama «capturas».
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: 'Guion: tour o features'
+        default: 'features'
+
+permissions:
+  contents: write
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i --no-save playwright@1.63.0 tsx@4
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y -q fonts-inter || true
+      - name: Fotos de control (horizontal y luego vertical)
+        env:
+          FPS: 25
+          STILLS: 1
+          VIDEO: ${{ inputs.video }}
+        run: |
+          # de uno en uno: sin GPU, dos navegadores a la vez se quedan sin CPU
+          FORMAT=horizontal npx tsx scripts/video.mts || true
+          FORMAT=vertical npx tsx scripts/video.mts || true
+      - name: Publicar en la rama «capturas»
+        if: always()
+        run: |
+          mkdir -p capturas
+          for f in horizontal vertical; do for i in video/frames-$f/*.jpg; do [ -f "$i" ] && cp "$i" "capturas/$f-$(basename $i)"; done; done
+          cd capturas
+          git init -q -b capturas
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add .
+          git commit -q -m "Fotos de control del vídeo"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" capturas
