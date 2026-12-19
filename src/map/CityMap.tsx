@@ -630,11 +630,21 @@ export function CityMap({ capas: capasOn, snapshot, layers, perf, focus, onBaseM
     const map = mapRef.current;
     if (!ready || !map) return;
     const on = new Set(capasOn);
+    let added = false;
     for (const d of CAPAS) {
       const data = capaState.data[d.id];
-      if (on.has(d.id) && data) addCapa(map, d, data);
+      if (on.has(d.id) && data && !map.getSource(`vlc-capa-${d.id}`)) {
+        addCapa(map, d, data);
+        added = true;
+      }
       const vis = on.has(d.id) ? 'visible' : 'none';
       for (const id of [...capaLayerIds(d), `vlc-capa-${d.id}-label`]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+    }
+    if (added) {
+      // puntos pequeños debajo y grandes encima (bocas bajo estaciones, árboles al fondo); rótulos arriba del todo
+      const points = CAPAS.filter((d) => d.kind === 'point' && map.getLayer(`vlc-capa-${d.id}`)).sort((a, b) => (a.radius ?? 4) - (b.radius ?? 4));
+      for (const d of points) map.moveLayer(`vlc-capa-${d.id}`);
+      for (const d of CAPAS) if (map.getLayer(`vlc-capa-${d.id}-label`)) map.moveLayer(`vlc-capa-${d.id}-label`);
     }
   }, [capasOn, capaState.data, ready]);
 
