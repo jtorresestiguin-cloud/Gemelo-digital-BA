@@ -1,0 +1,18 @@
+name: Explorar datos de Buenos Aires
+on:
+  workflow_dispatch:
+    inputs:
+      terms:
+        description: Términos separados por |
+        default: ''
+  push:
+    paths: [scripts/discover-ba.mjs]
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/discover-ba.mjs
+        env: { TERMS: '${{ inputs.terms }}' }
