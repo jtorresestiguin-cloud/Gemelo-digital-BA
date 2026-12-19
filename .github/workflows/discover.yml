@@ -5,6 +5,12 @@ on:
       sets:
         description: Conjuntos de BA Data separados por |
         default: ''
+      search:
+        description: Búsquedas en BA Data separadas por |
+        default: ''
+      probe:
+        description: URLs a probar separadas por |
+        default: ''
 jobs:
   discover:
     runs-on: ubuntu-latest
@@ -15,3 +21,5 @@ jobs:
       - run: node scripts/discover-ba.mjs
         env:
           SETS: ${{ inputs.sets }}
+          SEARCH: ${{ inputs.search }}
+          PROBE: ${{ inputs.probe }}
