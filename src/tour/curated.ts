@@ -33,7 +33,7 @@ export const CURATED_TOURS: Tour[] = [
   T('Puerto Madero y la Costanera Sur', 'madero', 'Los antiguos diques del puerto, hoy el barrio más nuevo de la ciudad, y la reserva junto al río.', [
     { name: 'Puerto Madero', subtitle: 'Los diques del puerto de 1897, convertidos en barrio', center: [-58.36221, -34.61038], zoom: 15.2, pitch: 60, bearing: 20, hold: 3 },
     { name: 'Puente de la Mujer', subtitle: 'Santiago Calatrava, 2001', center: [-58.36513, -34.60802], zoom: 17.8, pitch: 64, bearing: 90, hold: 4.5 },
-    { name: 'Fragata Presidente Sarmiento', subtitle: 'Buque escuela de 1897, hoy museo', center: [-58.36560, -34.60690], zoom: 18, pitch: 62, bearing: 30, hold: 3.5 },
+    { name: 'Fragata Presidente Sarmiento', subtitle: 'Buque escuela de 1897, hoy museo', center: [-58.36567, -34.60889], zoom: 18, pitch: 62, bearing: 30, hold: 3.5 },
     { name: 'Colección Amalia Lacroze de Fortabat', subtitle: 'Arte argentino junto al dique 4', center: [-58.36499, -34.59954], zoom: 17.8, pitch: 62, bearing: 140, hold: 3.5 },
     { name: 'Reserva Ecológica Costanera Sur', subtitle: 'Lagunas y pastizales a orillas del Río de la Plata', center: [-58.35274, -34.60695], zoom: 15.4, pitch: 58, bearing: 60, hold: 4 },
   ]),
@@ -52,7 +52,7 @@ export const CURATED_TOURS: Tour[] = [
     { name: 'Edificio Kavanagh', subtitle: 'Rascacielos art déco de 1936', center: [-58.37460, -34.59532], zoom: 17.4, pitch: 66, bearing: 320, hold: 4 },
     { name: 'Palacio Paz', subtitle: 'Palacio de estilo francés · Círculo Militar', center: [-58.37739, -34.59590], zoom: 18, pitch: 62, bearing: 30, hold: 3 },
     { name: 'El Ateneo Grand Splendid', subtitle: 'Una librería dentro de un teatro de 1919', center: [-58.39426, -34.59598], zoom: 18, pitch: 62, bearing: 200, hold: 3 },
-    { name: 'Basílica del Pilar', subtitle: 'Iglesia colonial de 1732', center: [-58.39237, -34.58743], zoom: 18, pitch: 62, bearing: 120, hold: 3 },
+    { name: 'Basílica del Pilar', subtitle: 'Iglesia colonial de 1732', center: [-58.39220, -34.58672], zoom: 18, pitch: 62, bearing: 120, hold: 3 },
     { name: 'Cementerio de la Recoleta', subtitle: 'Panteones de mármol desde 1822', center: [-58.39360, -34.58766], zoom: 17.4, pitch: 64, bearing: 60, hold: 4.5 },
     { name: 'Museo Nacional de Bellas Artes', subtitle: 'La mayor colección pública de arte argentino', center: [-58.39292, -34.58392], zoom: 17.6, pitch: 62, bearing: 330, hold: 3.5 },
     { name: 'Floralis Genérica', subtitle: 'La flor de acero de Eduardo Catalano · 2002', center: [-58.39400, -34.58169], zoom: 17.8, pitch: 62, bearing: 0, hold: 4 },
